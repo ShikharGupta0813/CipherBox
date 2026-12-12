@@ -1,3 +1,5 @@
+const { describe, test, before, after } = require("node:test");
+const { expect } = require("expect");
 const crypto = require("crypto");
 const { createVault } = require("../src/vault");
 

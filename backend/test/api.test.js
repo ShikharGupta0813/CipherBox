@@ -1,3 +1,5 @@
+const { describe, test, before, after } = require("node:test");
+const { expect } = require("expect");
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
@@ -18,7 +20,7 @@ let storageDir;
 
 const API = "/CipherBox";
 
-beforeAll(async () => {
+before(async () => {
   let uri = process.env.MONGO_URI_TEST;
   if (!uri) {
     const { MongoMemoryServer } = require("mongodb-memory-server");
@@ -42,7 +44,7 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${server.httpServer.address().port}`;
 });
 
-afterAll(async () => {
+after(async () => {
   if (server) {
     server.io.close();
     await new Promise((resolve) => server.httpServer.close(resolve));
@@ -116,7 +118,7 @@ describe("encrypted files", () => {
   let bob;
   const secret = Buffer.from("Account number and salary details: very private");
 
-  beforeAll(async () => {
+  before(async () => {
     alice = await createUser("alice");
     bob = await createUser("bob");
   });
@@ -215,7 +217,7 @@ describe("encrypted chat", () => {
   let carol;
   let dave;
 
-  beforeAll(async () => {
+  before(async () => {
     carol = await createUser("carol");
     dave = await createUser("dave");
   });
