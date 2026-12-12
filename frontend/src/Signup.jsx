@@ -2,6 +2,7 @@ import "./Signup.css";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch } from "./api";
+import { createKeyBundle, deriveCredentials, KDF_ITERATIONS } from "./e2e";
 
 function Signup() {
   const navigate = useNavigate();
@@ -17,7 +18,15 @@ function Signup() {
     setError("");
     setBusy(true);
     try {
-      await apiFetch("/signup", { method: "POST", body: { username, name, password, email } });
+      if (password.length < 8) throw new Error("Password must be at least 8 characters");
+      // Make the chat key pair here in the browser. The server gets the public
+      // key, and the private key only locked with a key made from the password.
+      const { authKey, wrapKey } = await deriveCredentials(username, password, KDF_ITERATIONS);
+      const { publicKey, encryptedPrivateKey } = await createKeyBundle(wrapKey);
+      await apiFetch("/signup", {
+        method: "POST",
+        body: { username, name, email, authKey, publicKey, encryptedPrivateKey, kdfIterations: KDF_ITERATIONS },
+      });
       navigate("/Login");
     } catch (err) {
       setError(err.message);
@@ -65,6 +74,9 @@ function Signup() {
               onChange={(e) => setPassword(e.target.value)}
             />
             <br />
+            <p className="form-note">
+              Your password also locks your chat key. If you forget it, your old chats cannot be recovered.
+            </p>
             {error && <p className="form-error">{error}</p>}
             <button name="SignUp" type="submit" className="SignUp" disabled={busy}>
               {busy ? "Creating..." : "SignUp"}

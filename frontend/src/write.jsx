@@ -1,6 +1,6 @@
 
 function WriteMessage({ message, setMessage, handleSendMessage, selectedFile, setSelectedFile, selectedUser }) {
-  const disabled = !selectedUser || Boolean(selectedUser && selectedUser.blocked);
+  const disabled = !selectedUser || Boolean(selectedUser.blocked) || !selectedUser.publicKey;
   return (
     <div className="write">
       <label className="file-input-label" title={selectedFile ? selectedFile.name : "Attach an image"}>

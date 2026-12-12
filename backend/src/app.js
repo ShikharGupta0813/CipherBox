@@ -18,12 +18,13 @@ const { HttpError } = require("./http");
 function createServer(config) {
   const vault = createVault(config.masterKey);
   const storage = createDiskStorage(config.storageDir);
-  const chat = createChatService({ vault });
+  const chat = createChatService();
 
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: config.clientOrigin, credentials: true }));
+  // An encrypted image message is at most ~700 KB, so 1 MB is enough.
   app.use(express.json({ limit: "1mb" }));
 
   const httpServer = http.createServer(app);

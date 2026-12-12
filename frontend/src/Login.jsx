@@ -2,6 +2,7 @@ import { useState, useContext } from "react";
 import { AppContext } from "./appContext";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch } from "./api";
+import { deriveCredentials, KDF_ITERATIONS, unlockPrivateKey } from "./e2e";
 import "./Login.css";
 
 function Login() {
@@ -22,8 +23,18 @@ function Login() {
     setError("");
     setBusy(true);
     try {
-      const data = await apiFetch("/login", { method: "POST", body: { username, password } });
-      login(data.token, data.user);
+      // The password never leaves the browser. It is turned into:
+      //  - authKey: sent to the server to log in
+      //  - wrapKey: stays here and unlocks the private chat key
+      const { authKey, wrapKey } = await deriveCredentials(username, password, KDF_ITERATIONS);
+      const data = await apiFetch("/login", { method: "POST", body: { username, authKey } });
+      let privateKey;
+      try {
+        privateKey = await unlockPrivateKey(wrapKey, data.keys.encryptedPrivateKey);
+      } catch {
+        throw new Error("Could not unlock your chat key. Please try again.");
+      }
+      await login(data.token, data.user, privateKey);
       navigate("/Site");
     } catch (err) {
       setError(err.message);
@@ -75,7 +86,7 @@ function Login() {
 
             {error && <p className="form-error">{error}</p>}
             <button name="LogIn" className="LogIn" type="submit" disabled={busy}>
-              {busy ? "Logging in..." : "Log In"}
+              {busy ? "Unlocking..." : "Log In"}
             </button>
             <p className="form-switch">
               New here? <Link to="/SignUp">Create an account</Link>

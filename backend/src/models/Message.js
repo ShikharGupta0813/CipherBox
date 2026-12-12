@@ -1,16 +1,29 @@
 const mongoose = require("mongoose");
 
-// One chat message, stored encrypted. "deletedFor" lets one person clear a chat
-// on their side without deleting it for the other person.
+// One end-to-end encrypted chat message. The server stores it but cannot read it:
+//   ciphertext + iv : the message, encrypted with a random AES-256-GCM key
+//   epk             : a one-time public key used to wrap that AES key
+//   keys            : the AES key, wrapped separately for the sender and the receiver
+// "deletedFor" lets one person clear a chat on their side only.
+//
+// version 2 = end-to-end. Older server-encrypted messages (no version) are ignored.
 const messageSchema = new mongoose.Schema(
   {
+    version: { type: Number, default: 2 },
     from: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     to: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     kind: { type: String, enum: ["text", "image"], default: "text" },
-    ciphertext: { type: Buffer, required: true },
+    ciphertext: { type: String, required: true },
     iv: { type: String, required: true },
-    tag: { type: String, required: true },
-    wrappedKey: { type: String, required: true },
+    epk: { type: String, required: true },
+    keys: [
+      {
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        wrappedKey: { type: String, required: true },
+        iv: { type: String, required: true },
+      },
+    ],
     deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }

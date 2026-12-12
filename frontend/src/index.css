@@ -80,6 +80,12 @@ button:focus-visible {
   font-size: 0.95rem;
 }
 
+.form-note {
+  font-size: 0.85rem;
+  opacity: 0.8;
+  margin: 0.25rem 0;
+}
+
 .form-switch {
   margin-top: 1rem;
   font-size: 0.95rem;

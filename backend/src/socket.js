@@ -9,7 +9,7 @@ const room = (userId) => `user:${userId}`;
 function attachSocket(httpServer, config, { chat }) {
   const io = new Server(httpServer, {
     cors: { origin: config.clientOrigin, credentials: true },
-    maxHttpBufferSize: 1e6, // 1 MB, enough for a small image
+    maxHttpBufferSize: 1.2e6, // about 1.2 MB, enough for an encrypted small image
   });
 
   io.use(async (socket, next) => {
@@ -24,14 +24,15 @@ function attachSocket(httpServer, config, { chat }) {
   io.on("connection", (socket) => {
     socket.join(room(socket.data.user._id));
 
-    // payload: { to, kind: "text" | "image", content }, ack: (response) => {}
+    // payload: { to, kind: "text" | "image", envelope }, ack: (response) => {}
+    // envelope is already encrypted in the browser; the server cannot read it.
     socket.on("message:send", async (payload, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
       try {
         // Reload the user so a block made after connecting is respected.
         const fresh = await userFromToken(socket.handshake.auth.token, config);
         const p = payload || {};
-        const message = await chat.send(fresh, p.to, p.kind || "text", p.content);
+        const message = await chat.send(fresh, p.to, p.kind || "text", p.envelope);
         notify(message);
         reply({ ok: true, message });
       } catch (err) {

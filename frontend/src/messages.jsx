@@ -20,7 +20,7 @@ function MessageContainer({ selectedUser, userMessages, myId }) {
             {msg.kind === "image" ? (
               <img src={msg.content} alt="shared in chat" className="media-message" />
             ) : (
-              <div className="message-content">{msg.content}</div>
+              <div className={msg.failed ? "message-content failed" : "message-content"}>{msg.content}</div>
             )}
             <div className="message-time">{new Date(msg.createdAt).toLocaleTimeString()}</div>
           </div>

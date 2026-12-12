@@ -8,11 +8,32 @@ import MessageContainer from "./messages";
 import WriteMessage from "./write";
 import { AppContext } from "./appContext";
 import { API_URL, apiFetch } from "./api";
+import { decryptMessage, encryptMessage, fingerprint } from "./e2e";
 
-const MAX_IMAGE_BYTES = 500 * 1024;
+const MAX_IMAGE_BYTES = 350 * 1024;
+const MAX_TEXT_CHARS = 2000;
+const IMAGE_PATTERN = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const SEEN_KEYS = "cipherbox.seenKeys";
+
+// Remembers the first public key we saw for each user ("trust on first use").
+// If the server ever hands out a different key, we warn: it could be a fake key.
+function checkKnownKey(userId, publicKey) {
+  let seen = {};
+  try {
+    seen = JSON.parse(localStorage.getItem(SEEN_KEYS)) || {};
+  } catch {
+    seen = {};
+  }
+  if (!seen[userId]) {
+    seen[userId] = publicKey;
+    localStorage.setItem(SEEN_KEYS, JSON.stringify(seen));
+    return true;
+  }
+  return seen[userId] === publicKey;
+}
 
 function Chat() {
-  const { token1, user, logout } = useContext(AppContext);
+  const { token1, user, privateKey, logout } = useContext(AppContext);
   const navigate = useNavigate();
   const [message, setMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
@@ -23,6 +44,8 @@ function Chat() {
   const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
+  const [safety, setSafety] = useState(null); // { code, changed } for the selected user
+  const [myCode, setMyCode] = useState("");
   const socketRef = useRef(null);
   const selectedRef = useRef(null);
   selectedRef.current = selectedUser;
@@ -39,6 +62,29 @@ function Chat() {
     [logout, navigate]
   );
 
+  const myId = user && user.id;
+
+  // Decrypt one message from the server with my private key. The browser
+  // checks the content itself, because the server cannot see it.
+  const openMessage = useCallback(
+    async (msg) => {
+      const base = { id: msg.id, from: msg.from, to: msg.to, kind: msg.kind, createdAt: msg.createdAt };
+      try {
+        const content = await decryptMessage(msg, myId, privateKey);
+        if (msg.kind === "image" && !IMAGE_PATTERN.test(content)) throw new Error("not an image");
+        if (msg.kind === "text" && content.length > MAX_TEXT_CHARS) throw new Error("too long");
+        return { ...base, content };
+      } catch {
+        return { ...base, kind: "text", content: "Could not decrypt this message", failed: true };
+      }
+    },
+    [myId, privateKey]
+  );
+
+  useEffect(() => {
+    if (user && user.publicKey) fingerprint(user.publicKey).then(setMyCode);
+  }, [user]);
+
   const loadUsers = useCallback(async () => {
     try {
       const data = await apiFetch("/users", { token: token1 });
@@ -54,6 +100,7 @@ function Chat() {
 
   // One live connection for the whole page. The server checks the token.
   useEffect(() => {
+    if (!privateKey) return undefined; // nothing can be read without the key
     const socket = io(API_URL, { auth: { token: token1 } });
     socketRef.current = socket;
 
@@ -72,8 +119,9 @@ function Chat() {
       }
     });
 
-    socket.on("message:new", (msg) => {
-      const otherId = msg.from === (user && user.id) ? msg.to : msg.from;
+    socket.on("message:new", async (encrypted) => {
+      const msg = await openMessage(encrypted);
+      const otherId = msg.from === myId ? msg.to : msg.from;
       setUserMessages((prev) => {
         const list = prev[otherId] || [];
         if (list.some((m) => m.id === msg.id)) return prev; // already shown
@@ -89,29 +137,42 @@ function Chat() {
       socket.close();
       socketRef.current = null;
     };
-  }, [token1, user, logout, navigate]);
+  }, [token1, myId, privateKey, openMessage, logout, navigate]);
 
   const handleSelectUser = async (other) => {
     setSelectedUser(other);
     setUnread((u) => ({ ...u, [other.id]: false }));
     setError("");
+    setSafety(null);
+    if (other.publicKey) {
+      const changed = !checkKnownKey(other.id, other.publicKey);
+      fingerprint(other.publicKey).then((code) => setSafety({ code, changed }));
+    }
     try {
       const data = await apiFetch(`/messages/${other.id}`, { token: token1 });
-      setUserMessages((prev) => ({ ...prev, [other.id]: data.messages }));
+      const opened = await Promise.all(data.messages.map(openMessage));
+      setUserMessages((prev) => ({ ...prev, [other.id]: opened }));
     } catch (err) {
       handleError(err);
     }
   };
 
-  const emitMessage = (kind, content) =>
-    new Promise((resolve) => {
-      const socket = socketRef.current;
-      if (!socket || !socket.connected) {
-        resolve({ ok: false, error: "Not connected to the chat server" });
-        return;
-      }
-      socket.emit("message:send", { to: selectedUser.id, kind, content }, resolve);
-    });
+  // Encrypt in the browser for the receiver and for me, then send. The server
+  // only ever gets the encrypted envelope.
+  const emitMessage = async (kind, content) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return { ok: false, error: "Not connected to the chat server" };
+    let envelope;
+    try {
+      envelope = await encryptMessage(content, [
+        { id: selectedUser.id, publicKey: selectedUser.publicKey },
+        { id: myId, publicKey: user.publicKey },
+      ]);
+    } catch {
+      return { ok: false, error: "Could not encrypt the message" };
+    }
+    return new Promise((resolve) => socket.emit("message:send", { to: selectedUser.id, kind, envelope }, resolve));
+  };
 
   const readAsDataUrl = (file) =>
     new Promise((resolve, reject) => {
@@ -125,15 +186,25 @@ function Chat() {
     if (!selectedUser) return;
     setError("");
 
-    if (message.trim() !== "") {
-      const res = await emitMessage("text", message);
+    if (!selectedUser.publicKey || !user.publicKey) {
+      setError("This account has no chat key yet. It needs to sign up again.");
+      return;
+    }
+
+    const text = message.trim();
+    if (text.length > MAX_TEXT_CHARS) {
+      setError(`Messages can be up to ${MAX_TEXT_CHARS} characters.`);
+      return;
+    }
+    if (text !== "") {
+      const res = await emitMessage("text", text);
       if (res.ok) setMessage("");
       else setError(res.error);
     }
 
     if (selectedFile) {
       if (selectedFile.size > MAX_IMAGE_BYTES) {
-        setError("Images in chat can be up to 500 KB. Share bigger files from Documents.");
+        setError("Images in chat can be up to 350 KB. Share bigger files from Documents.");
       } else {
         const dataUrl = await readAsDataUrl(selectedFile);
         const res = await emitMessage("image", dataUrl);
@@ -164,6 +235,28 @@ function Chat() {
     }
   };
 
+  if (privateKey === undefined) {
+    return <div className="outer-container3"><p className="chat-hint">Unlocking your chat key...</p></div>;
+  }
+  if (!privateKey) {
+    return (
+      <div className="outer-container3">
+        <div className="chat-locked">
+          <h2>Your chat key is locked</h2>
+          <p>Messages are end-to-end encrypted. Log in again with your password to unlock them on this device.</p>
+          <button
+            onClick={() => {
+              logout();
+              navigate("/Login");
+            }}
+          >
+            Log in again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const term = searchTerm.toLowerCase();
   const filteredUsers = users.filter(
     (u) => u.username.toLowerCase().includes(term) || u.name.toLowerCase().includes(term)
@@ -179,6 +272,11 @@ function Chat() {
           </div>
           <div className="chat-me">
             {user ? user.username : ""} <span className={connected ? "dot online" : "dot"} title={connected ? "Connected" : "Offline"} />
+            {myCode && (
+              <div className="e2e-note" title="Your friend sees this same code in their chat with you.">
+                My safety code: <code>{myCode}</code>
+              </div>
+            )}
           </div>
           <Search searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
           {users.length === 0 && <p className="chat-hint">No other users yet. Ask a friend to sign up.</p>}
@@ -197,9 +295,25 @@ function Chat() {
             <div className="chat-header">
               Chat with {selectedUser.name} (@{selectedUser.username})
               {selectedUser.blocked && <span className="blocked-tag">blocked</span>}
+              <div className="e2e-note">
+                🔒 End-to-end encrypted.{" "}
+                {selectedUser.publicKey ? (
+                  <span title="Compare this code with your friend (in person or on a call). If it matches, nobody swapped their key.">
+                    Safety code: <code>{safety ? safety.code : "..."}</code>
+                  </span>
+                ) : (
+                  <span>This user must sign up again before you can chat.</span>
+                )}
+              </div>
+              {safety && safety.changed && (
+                <div className="chat-error">
+                  Warning: this user&apos;s key has changed since you last chatted. Check the safety code with them before
+                  sending anything private.
+                </div>
+              )}
             </div>
           )}
-          <MessageContainer selectedUser={selectedUser} userMessages={userMessages} myId={user && user.id} />
+          <MessageContainer selectedUser={selectedUser} userMessages={userMessages} myId={myId} />
           {error && <div className="chat-error">{error}</div>}
           <WriteMessage
             message={message}

@@ -3,7 +3,8 @@ const { requireAuth } = require("../auth");
 const { asyncHandler } = require("../http");
 
 // REST side of the chat: load history, send (also possible over the socket),
-// and clear a chat. New messages are pushed live to both people through `notify`.
+// and clear a chat. Messages are end-to-end encrypted envelopes (see chat.js).
+// New messages are pushed live to both people through `notify`.
 function messageRoutes(config, { chat, notify }) {
   const router = express.Router();
   router.use(requireAuth(config));
@@ -22,7 +23,7 @@ function messageRoutes(config, { chat, notify }) {
   router.post(
     "/:userId",
     asyncHandler(async (req, res) => {
-      const message = await chat.send(req.user, req.params.userId, req.body.kind || "text", req.body.content);
+      const message = await chat.send(req.user, req.params.userId, req.body.kind || "text", req.body.envelope);
       notify(message);
       res.status(201).json({ message });
     })
