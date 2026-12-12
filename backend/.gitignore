@@ -1,1 +1,4 @@
 node_modules
+encrypted_files
+.env
+coverage

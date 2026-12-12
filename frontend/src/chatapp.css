@@ -192,3 +192,88 @@
     padding-bottom: 1rem;
 } 
      
+.chat-top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.chat-me {
+    color: rgb(201, 210, 146);
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #9e9e9e;
+}
+
+.dot.online {
+    background: #69f0ae;
+}
+
+.unread-dot {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-left: 0.4rem;
+    border-radius: 50%;
+    background: #ffd54f;
+    vertical-align: middle;
+}
+
+.chat-hint {
+    color: #c5cae9;
+    font-size: 0.9rem;
+}
+
+.chat-header {
+    color: white;
+    font-size: 1.2rem;
+    font-weight: 700;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    margin-bottom: 0.75rem;
+}
+
+.blocked-tag {
+    margin-left: 0.75rem;
+    font-size: 0.8rem;
+    color: #ff8a80;
+    border: 1px solid #ff8a80;
+    border-radius: 999px;
+    padding: 0 0.5rem;
+}
+
+.chat-error {
+    color: #ff8a80;
+    margin: 0.5rem 0 6rem;
+}
+
+.message-time {
+    font-size: 0.7rem;
+    opacity: 0.6;
+    margin-top: 0.2rem;
+}
+
+.user-settings {
+    grid-column: 1 / -1;
+    background: rgb(33, 45, 68);
+    border-radius: 0.4rem;
+    margin-top: 0.4rem;
+}
+
+.user-settings div {
+    padding: 0.3rem;
+}
+
+.user-settings div:hover {
+    background: rgb(45, 66, 101);
+}

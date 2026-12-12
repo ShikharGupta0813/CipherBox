@@ -3,13 +3,13 @@ import Navbar from "./navbar.jsx";
 import  { AppContext } from "./appContext";
 import Image1 from "./assets/2.jpeg";
 import Footer from "./footer.jsx";
-import React, { useState,useContext } from 'react';
+import { useState, useContext } from 'react';
 import gsap from 'gsap';
 import { useNavigate } from "react-router-dom";
-import { ToastContainer, toast } from "react-toastify";
+import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-const site = () => {
+const Site = () => {
  
   const {islogged} = useContext(AppContext);
   const navigate=useNavigate();
@@ -112,7 +112,7 @@ const site = () => {
         <div className="extra-content">
           <p>
             <b>CipherBox</b> redefines privacy in digital communication and
-            storage. It’s perfect for anyone needing a secure way to store,
+            storage. It&rsquo;s perfect for anyone needing a secure way to store,
             share, and manage sensitive files—ideal for professionals, students,
             and anyone who values privacy. With seamless end-to-end encryption,
             it keeps documents safe from unauthorized access and ensures that
@@ -161,7 +161,7 @@ const site = () => {
               {textAnim1.split("").map((char, index) => (<span key={index}>{char}</span>))}
             </div>
           </div>
-          <div className="chaT" onMouseEnter={hovChat} onMouseLeave={hovNothingChat} onClick={clickChat}>Encryptrd Chat System <br /> <p>Click Here</p>
+          <div className="chaT" onMouseEnter={hovChat} onMouseLeave={hovNothingChat} onClick={clickChat}>Encrypted Chat System <br /> <p>Click Here</p>
             <div className="textAnim2">
               {textAnim2.split("").map((char, index) => (<span key={index}>{char}</span>))}
             </div>
@@ -183,17 +183,14 @@ const site = () => {
           <div className="workflow">
             <ul>
             <li>
-            User Authentication: User signs in or registers using JWT/OAuth2 for
-            secure access. Document Upload: User uploads a document; it is
-            encrypted on the client/server side and stored in AWS S3. Metadata
-            and permissions are saved in MongoDB. Permission Setup: User sets
-            document permissions (view/edit) and can generate secure links or
-            share with specific users. Encrypted Messaging: User initiates chat
-            with a contact. Messages are encrypted and sent in real-time using
-            Socket.io. Document Retrieval: User requests a document. System
-            checks permissions, retrieves it from AWS S3, and decrypts for
-            viewing. Logout: User logs out, invalidating session tokens to
-            ensure secure exit.
+            Sign up and log in: passwords are hashed with bcrypt and every
+            request carries a JWT. Upload: each file gets its own random key and
+            is encrypted with AES-256-GCM before it touches the disk; that key is
+            itself encrypted with the server&rsquo;s master key. Share: the owner
+            gives access to another user by username and can take it back at
+            any time. Download: only the owner or people it is shared with can
+            decrypt it. Chat: messages travel in real time over Socket.io and
+            are stored encrypted the same way. Logout clears the session.
             </li></ul>
           </div>
         </div>
@@ -205,4 +202,4 @@ const site = () => {
   );
 };
 
-export default site;
+export default Site;

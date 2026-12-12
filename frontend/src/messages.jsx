@@ -1,34 +1,33 @@
-// MessageContainer.js
-import React, { useRef, useEffect } from 'react';
+import { useRef, useEffect } from "react";
 
-function MessageContainer({ selectedUser, userMessages }) {
+function MessageContainer({ selectedUser, userMessages, myId }) {
   const messageEndRef = useRef(null);
 
-  // Effect to scroll to the bottom when messages change
+  // Scroll to the newest message when messages change.
   useEffect(() => {
     if (messageEndRef.current) {
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [userMessages, selectedUser]);
 
+  const list = selectedUser ? userMessages[selectedUser.id] || [] : [];
+
   return (
     <div className="message-container">
       {selectedUser ? (
-        userMessages[selectedUser] && userMessages[selectedUser].map((msg, index) => (
-          <div key={index} className={`message ${msg.type}-message`}>
-            
-            {msg.content.includes("data:image") ? (
-              <img src={msg.content} alt={msg.name} className="media-message" />
+        list.map((msg) => (
+          <div key={msg.id} className={`message ${msg.from === myId ? "sent" : "received"}-message`}>
+            {msg.kind === "image" ? (
+              <img src={msg.content} alt="shared in chat" className="media-message" />
             ) : (
               <div className="message-content">{msg.content}</div>
             )}
+            <div className="message-time">{new Date(msg.createdAt).toLocaleTimeString()}</div>
           </div>
-          
         ))
       ) : (
         <div className="no-user-selected">Please select a user to chat</div>
       )}
-      {/* Reference for auto-scrolling */}
       <div ref={messageEndRef} />
     </div>
   );

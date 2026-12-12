@@ -73,3 +73,19 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+.form-error {
+  color: #ff8a80;
+  margin: 0.5rem 0;
+  font-size: 0.95rem;
+}
+
+.form-switch {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
