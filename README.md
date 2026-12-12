@@ -190,4 +190,5 @@ frontend/
 
 ## Contact
 
+- Email: shikhargupta484@gmail.com
 - GitHub: [ShikharGupta0813](https://github.com/ShikharGupta0813)
