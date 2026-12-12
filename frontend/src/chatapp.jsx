@@ -49,6 +49,9 @@ function Chat() {
   const socketRef = useRef(null);
   const selectedRef = useRef(null);
   selectedRef.current = selectedUser;
+  const userMessagesRef = useRef({});
+  userMessagesRef.current = userMessages;
+  const refreshRef = useRef(() => {});
 
   const handleError = useCallback(
     (err) => {
@@ -101,12 +104,15 @@ function Chat() {
   // One live connection for the whole page. The server checks the token.
   useEffect(() => {
     if (!privateKey) return undefined; // nothing can be read without the key
-    const socket = io(API_URL, { auth: { token: token1 } });
+    // WebSocket only (no long-polling fallback): this is what Vercel supports,
+    // and it also works locally.
+    const socket = io(API_URL, { auth: { token: token1 }, transports: ["websocket"] });
     socketRef.current = socket;
 
     socket.on("connect", () => {
       setConnected(true);
       setError("");
+      refreshRef.current(); // catch up on anything missed while disconnected
     });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", (err) => {
@@ -138,6 +144,36 @@ function Chat() {
       socketRef.current = null;
     };
   }, [token1, myId, privateKey, openMessage, logout, navigate]);
+
+  // Loads the open chat again and adds messages we don't have yet. When the
+  // app runs on several servers (like on Vercel), a live message can miss us,
+  // so this small check every few seconds makes sure it still shows up.
+  const refreshOpenChat = useCallback(async () => {
+    const current = selectedRef.current;
+    if (!current || !privateKey) return;
+    try {
+      const data = await apiFetch(`/messages/${current.id}`, { token: token1 });
+      const known = new Set((userMessagesRef.current[current.id] || []).map((m) => m.id));
+      const fresh = data.messages.filter((m) => !known.has(m.id));
+      if (fresh.length === 0) return;
+      const opened = await Promise.all(fresh.map(openMessage));
+      setUserMessages((prev) => {
+        const list = prev[current.id] || [];
+        const ids = new Set(list.map((m) => m.id));
+        const merged = [...list, ...opened.filter((m) => !ids.has(m.id))];
+        merged.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+        return { ...prev, [current.id]: merged };
+      });
+    } catch {
+      /* the next check will try again */
+    }
+  }, [token1, privateKey, openMessage]);
+  refreshRef.current = refreshOpenChat;
+
+  useEffect(() => {
+    const timer = setInterval(() => refreshRef.current(), 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleSelectUser = async (other) => {
     setSelectedUser(other);

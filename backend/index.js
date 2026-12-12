@@ -1,0 +1,18 @@
+// Entry point for Vercel. Vercel runs this file as a function and serves the
+// exported HTTP server (Express + Socket.io). Locally, use `npm start`
+// (src/server.js) instead.
+const mongoose = require("mongoose");
+const { loadConfig } = require("./src/config");
+const { createServer } = require("./src/app");
+
+const config = loadConfig();
+
+// Mongoose waits for this connection before running queries, so requests
+// that arrive while it connects are simply held for a moment.
+mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 }).catch((err) => {
+  console.error("MongoDB connection failed:", err.message);
+});
+
+const { httpServer } = createServer(config);
+
+module.exports = httpServer;

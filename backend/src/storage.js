@@ -29,4 +29,39 @@ function createDiskStorage(dir) {
   };
 }
 
-module.exports = { createDiskStorage };
+// Same interface, but stores the encrypted blobs in a private Vercel Blob
+// store. Used when the app runs on Vercel, where the disk is not kept between
+// requests. The data is already encrypted before it gets here, and the store
+// is private, so a blob can only be read with the store's token.
+function createBlobStorage(blobApi = require("@vercel/blob")) {
+  const pathname = (name) => {
+    if (!NAME_PATTERN.test(name)) throw new Error("Invalid storage name");
+    return `files/${name}`;
+  };
+
+  return {
+    async put(buffer) {
+      const name = `${crypto.randomBytes(16).toString("hex")}.enc`;
+      await blobApi.put(pathname(name), buffer, {
+        access: "private",
+        addRandomSuffix: false,
+        contentType: "application/octet-stream",
+      });
+      return name;
+    },
+    async get(name) {
+      const result = await blobApi.get(pathname(name), { access: "private" });
+      if (!result || result.statusCode !== 200 || !result.stream) throw new Error("Encrypted file not found in storage");
+      return Buffer.from(await new Response(result.stream).arrayBuffer());
+    },
+    async remove(name) {
+      await blobApi.del(pathname(name));
+    },
+  };
+}
+
+function createStorage(config) {
+  return config.storage === "blob" ? createBlobStorage() : createDiskStorage(config.storageDir);
+}
+
+module.exports = { createDiskStorage, createBlobStorage, createStorage };
