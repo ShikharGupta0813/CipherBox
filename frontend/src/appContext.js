@@ -1,4 +1,4 @@
-import React, { createContext } from "react";
+import { createContext } from "react";
 
-// Create Context
+// Shared login state: { token1, user, islogged, login(token, user), logout() }
 export const AppContext = createContext();

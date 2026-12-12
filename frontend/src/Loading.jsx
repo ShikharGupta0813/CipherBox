@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { gsap } from 'gsap';
 import "./Loading.css"
@@ -20,7 +20,7 @@ const LoadingAnimation = () => {
 
     });
     setTimeout(()=>{navigate("/Site")},5000)
-  }, []);
+  }, [navigate]);
 
 
   return (

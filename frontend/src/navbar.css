@@ -35,3 +35,6 @@
 .signup:hover{
     cursor:pointer;
 }
+.nav-user:hover {
+  cursor: default;
+}

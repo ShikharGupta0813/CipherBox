@@ -1,117 +1,253 @@
-# **CipherBox**  
-**Secure Your Data with Ease**  
-**_(Work in Progress)_**
+# CipherBox
 
-CipherBox is a secure file encryption, storage, and sharing platform designed to keep your sensitive files safe. By combining modern encryption techniques with a user-friendly interface, CipherBox ensures your data remains private and protected at all times.
+**Encrypted file sharing and real-time end-to-end encrypted chat.**
 
----
+CipherBox is a full-stack web app where users can upload files, share them with other users, and chat in real time.
 
-## **Status**  
-🚧 **This project is currently under development.**  
-New features and improvements are being actively worked on. Contributions and suggestions are welcome!
+- **Chat is end-to-end encrypted.** A message is locked in the sender's browser and only the receiver's private key (and the sender's own) can open it. The server stores and forwards it but cannot read it.
+- **Files are encrypted at rest** with **AES-256-GCM** before they touch the disk.
 
----
-
-## **Features**  
-- **File Encryption**: Securely encrypt uploaded files using AES encryption.  
-- **Secure File Storage**: Files are stored in encrypted form to ensure maximum security.  
-- **User Authentication**: Implemented token-based user authentication for secure access.  
-- **File Sharing**: Share encrypted files with other users (upcoming feature).
-- **Real-Time Encrypted Chat**: A secure real-time chat system using Socket.io that allows users to communicate with each other while ensuring that all messages are encrypted.
-- **Dynamic File Viewer**: View uploaded files and their encrypted versions side by side (in progress).  
+Built with **React, Node.js, Express, MongoDB and Socket.io**.
 
 ---
 
-## **Planned Features**  
-- 🔒 **File Decryption**: Allow users to decrypt and download encrypted files.  
-- 🔗 **Secure File Sharing**: Share encrypted files with recipient authentication.  
-- 📤 **Multi-User Collaboration**: Enable group access and permissions for files.  
-- 📈 **Analytics Dashboard**: Show usage stats and file activity.  
-- 🎨 **Enhanced UI/UX**: Intuitive file management and encryption workflows.  
+## Features
+
+| Area | What you can do |
+|---|---|
+| **Accounts** | Sign up, log in, log out. The password never leaves the browser; the server gets a derived key and hashes it with bcrypt. Login uses JWT. |
+| **Encrypted storage** | Upload a file. It is encrypted with its own random key before it touches the disk. |
+| **Download** | The owner, and people the file is shared with, can download the original file. |
+| **Encrypted view** | See the first bytes of a file exactly as stored on the server, to prove it is encrypted. |
+| **Sharing** | Share a file with another user by username. Remove their access at any time. |
+| **End-to-end chat** | Send text and small images live with Socket.io. Only the two people in the chat can read them. |
+| **Safety code** | Each chat shows a short code made from the other person's public key. Compare it with them to make sure nobody swapped the key. |
+| **Chat controls** | Block or unblock a user. Clear a chat on your side only. Unread dots for new messages. |
 
 ---
 
-## **Tech Stack**  
-- **Frontend**: React.js, CSS  
-- **Backend**: Node.js, Express.js  
-- **Database**: MongoDB
-- **Real-Time Communication**: Socket.io
-- **Authentication**: JWT (JSON Web Tokens)  
-- **Encryption**: AES-256-CBC  
+## How the chat encryption works (end-to-end)
+
+Think of it like a padlock and its key. Everyone gets a **key pair**:
+
+- a **public key** = an open padlock. Anyone can have it and use it to lock a box.
+- a **private key** = the only key that opens that padlock. It stays with you.
+
+To send Bob a message, Alice's browser locks it with Bob's padlock. Only Bob's private key can open it. The server only carries the locked box.
+
+```mermaid
+sequenceDiagram
+    participant A as Alice's browser
+    participant S as Server
+    participant B as Bob's browser
+    A->>S: get Bob's public key
+    A->>A: encrypt message (AES-256-GCM, random key)
+    A->>A: wrap that key for Bob and for Alice (ECDH P-256)
+    A->>S: ciphertext + wrapped keys (no plain text)
+    S->>B: forward the same ciphertext
+    B->>B: unwrap the key with Bob's private key, decrypt
+```
+
+All of it uses the browser's built-in **Web Crypto API** (`frontend/src/e2e.js`). No home-made algorithms.
+
+1. **Password to keys.** At signup and login the browser runs **PBKDF2-SHA256 (600,000 rounds)** on the password, then **HKDF** splits the result into two unrelated keys:
+   - `authKey` is sent to the server to log in. The server stores only a bcrypt hash of it. **The real password is never sent.**
+   - `wrapKey` never leaves the browser. It locks your private key.
+2. **Your key pair.** At signup the browser makes an **ECDH P-256** key pair. The server stores the public key, and the private key **only locked with `wrapKey`**. So you can log in on any device, but the server cannot unlock your private key.
+3. **Each message.** The browser makes a fresh random **AES-256-GCM** key and encrypts the message. Then it makes a one-time key pair, and for the receiver and for the sender it does ECDH + HKDF to wrap the message key. The server checks that the message is wrapped for exactly those two people, then stores and forwards it.
+4. **Reading.** Your browser unwraps the message key with your private key and decrypts. GCM's authentication tag means any change to the stored data makes decryption fail.
+5. **On this device.** After login the unlocked private key is kept in IndexedDB as a *non-extractable* key (scripts can use it but not copy it out). It is deleted when you log out.
+
+### What is protected and what is not (honest list)
+
+| | |
+|---|---|
+| ✅ Server can't read chats | The database holds only ciphertext and wrapped keys. A stolen database or a curious admin sees nothing readable. Tests check this. |
+| ✅ Server never sees your password | Only a derived `authKey` is sent. |
+| ✅ Tampering is detected | A changed message fails to decrypt and shows "Could not decrypt this message". |
+| ⚠️ Forgot password = old chats lost | Your password is the only thing that unlocks your private key. There is no password reset; a reset would need a new key pair, and old messages would stay unreadable. |
+| ⚠️ The server hands out public keys | A dishonest server could give you a fake public key. Compare the **safety code** with your friend (in person or on a call). The app also warns you if someone's key changes. |
+| ⚠️ Metadata is visible | The server still knows **who** talked to **whom**, **when**, and roughly **how big** each message was. |
+| ⚠️ No sender signatures | Messages are not signed, so the app trusts the server about who sent a message. |
+| ⚠️ The web app itself | If someone changes the JavaScript the server sends (for example a hacked server), they could steal keys. This is a limit of every browser-based E2E app. |
+| ⚠️ Old accounts and messages | Accounts made before end-to-end encryption have no key pair and must sign up again. Old server-encrypted messages are hidden. In development, the easiest way is to drop the database. |
+
+## How the file encryption works (at rest)
+
+Files use **envelope encryption**, the same pattern cloud key-management services use.
+
+```mermaid
+flowchart LR
+    U[User uploads file] --> K[Random 256-bit data key]
+    K --> E[AES-256-GCM encrypt file]
+    E --> D[(Encrypted file on disk)]
+    K --> W[Encrypt data key with MASTER_KEY]
+    W --> M[(MongoDB: wrapped key + IV + auth tag)]
+```
+
+1. Each file gets its **own random key**.
+2. The file is encrypted with that key using **AES-256-GCM** (Node's built-in `crypto` module).
+3. That key is itself encrypted ("wrapped") with the server's `MASTER_KEY`, which lives only in an environment variable.
+4. GCM adds an **authentication tag**, so if anyone changes the stored bytes, decryption fails instead of returning garbage.
+5. Each ciphertext is bound to its own record id, so encrypted data cannot be copied onto another record.
+
+**What this protects against:** a stolen database backup, a stolen disk, or a leaked storage bucket. Without the `MASTER_KEY` the files are useless.
+
+**What it does not do:** files are *not* end-to-end encrypted. The server holds the master key, so the server itself can decrypt files. This keeps sharing simple (share by username, remove access at any time). End-to-end files are listed under Next steps.
 
 ---
 
-## **Setup Instructions**  
+## Other security measures
 
-### Prerequisites  
-Ensure you have the following installed:  
-- Node.js (v16 or higher)  
-- MongoDB (running locally or in the cloud)  
-
-### Backend Setup  
-1. Clone the repository:  
-   ```bash  
-   git clone https://github.com/your-username/CipherBox.git  
-   cd CipherBox/backend  
-   ```  
-
-2. Install dependencies:  
-   ```bash  
-   npm install  
-   ```  
-
-3. Create a `.env` file in the `backend` directory and add the following:  
-   ```plaintext  
-   MONGO_URI=your_mongodb_connection_string  
-   JWT_SECRET=your_jwt_secret_key  
-   ```  
-
-4. Start the server:  
-   ```bash  
-   npm start  
-   ```  
-   The backend will run at `http://localhost:3000`.
-
-### Frontend Setup  
-1. Navigate to the `frontend` folder:  
-   ```bash  
-   cd ../frontend  
-   ```  
-
-2. Install dependencies:  
-   ```bash  
-   npm install  
-   ```  
-
-3. Start the development server:  
-   ```bash  
-   npm start  
-   ```  
-   The frontend will run at `http://localhost:3001`.  
+- No secrets in code. The server **refuses to start** without a strong `JWT_SECRET` and a valid `MASTER_KEY`.
+- Rate limiting on login and signup to slow down password guessing.
+- Same error for "wrong username" and "wrong password", with equal timing, so usernames cannot be guessed.
+- Uploaded files are saved under random names, so a file name like `../../x` cannot escape the storage folder.
+- Downloads are always sent as attachments, never rendered in the browser.
+- Users only ever see "not found" for files they cannot access.
+- `helmet` security headers, CORS limited to the frontend's address, size limits on uploads and messages.
+- The Socket.io connection requires a valid JWT, and each user only receives their own messages.
+- The server checks every encrypted chat message: a real P-256 one-time key, valid IVs, and exactly one wrapped key for the sender and one for the receiver.
 
 ---
 
-## **Usage**  
-1. **Login/Register**: Authenticate to access the platform.  
-2. **Upload File**: Select a file to upload and encrypt automatically.  
-3. **View Files**: View uploaded files and their encrypted counterparts in the dynamic viewer.  
-4. **File Sharing**: (Coming soon) Share encrypted files securely with other users.
-5. **Real-Time Encrypted Chat**: Users can send and receive messages in real-time with end-to-end encryption.
+## Tech stack
 
-
----
-
-## **Contributing**  
-Contributions are welcome! If you’d like to contribute, please follow these steps:  
-1. Fork the repository.  
-2. Create a new branch (`git checkout -b feature-name`).  
-3. Commit your changes (`git commit -m "Add feature-name"`).  
-4. Push to the branch (`git push origin feature-name`).  
-5. Open a pull request.  
+- **Frontend:** React 18, Vite, React Router, Socket.io client, GSAP, react-toastify
+- **Backend:** Node.js, Express, Mongoose, Socket.io, Multer, bcrypt, jsonwebtoken, helmet
+- **Database:** MongoDB
+- **Encryption:** AES-256-GCM envelope encryption (Node.js `crypto`)
+- **Tests:** Node's built-in test runner, Supertest, mongodb-memory-server
+- **CI:** GitHub Actions (backend tests, frontend lint and build)
 
 ---
 
-## **Contact**  
-If you have any questions or suggestions, feel free to reach out:  
-- Email: shikhargupta484@gmail.com 
-- GitHub: [ShikharGupta0813](https://github.com/ShikharGupta0813)  
+## Run it locally
+
+### What you need
+
+- Node.js 20.19 or newer
+- MongoDB running locally (or a MongoDB Atlas connection string)
+
+### 1. Backend
+
+```bash
+git clone https://github.com/ShikharGupta0813/CipherBox.git
+cd CipherBox/backend
+npm install
+cp .env.example .env
+```
+
+Make two secrets and paste them into `backend/.env` as `JWT_SECRET` and `MASTER_KEY`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Then start the server:
+
+```bash
+npm run dev
+```
+
+The API and chat run at `http://localhost:3000`.
+
+> Keep `MASTER_KEY` safe and never change it after you upload files. If it is lost or changed, existing files and messages cannot be decrypted.
+
+### 2. Frontend
+
+```bash
+cd ../frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. If the backend runs somewhere else, copy `frontend/.env.example` to `frontend/.env` and change `VITE_API_URL`.
+
+### 3. Try it
+
+1. Sign up two users, for example `alice` and `bob` (use a private window for the second one).
+2. As `alice`, open **Documents**, upload a file and click **View encrypted** to see the stored bytes.
+3. Share the file with `bob`. As `bob`, open **Documents**: it appears under **Shared with me**. Download it.
+4. Open **Chat** in both windows and send messages. They arrive instantly.
+5. Look in MongoDB (`db.messages.find()`): you will only see base64 ciphertext, never the message text.
+6. In Alice's chat with Bob, note Bob's **safety code**. In Bob's window, his own code is shown under his name as **My safety code**. They should match.
+
+> Upgrading from an older version? Old accounts have no chat keys. Drop the development database (or sign up new users).
+
+### Run the tests
+
+```bash
+cd backend
+npm test
+```
+
+The tests start a temporary in-memory MongoDB, so you do not need a database or secrets. They cover the file encryption, login, file sharing rules, blocking and the live socket. The chat tests use the **real browser crypto module** (`frontend/src/e2e.js`, run in Node) and check that the database holds no plain text, that the receiver and the sender can decrypt, and that a third user cannot.
+
+---
+
+## API overview
+
+All routes start with `/CipherBox`. Routes marked 🔒 need `Authorization: Bearer <token>`.
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/signup` | Create an account: `{ name, username, email, authKey, publicKey, encryptedPrivateKey, kdfIterations }` |
+| POST | `/login` | Log in with `{ username, authKey }`. Returns a JWT and your still-locked private key |
+| GET 🔒 | `/me` | Current user and locked private key |
+| GET 🔒 | `/users?search=` | Other users, with their public keys |
+| POST / DELETE 🔒 | `/users/:id/block` | Block / unblock a user |
+| POST 🔒 | `/files` | Upload and encrypt a file (`multipart/form-data`, field `file`) |
+| GET 🔒 | `/files` | My files and files shared with me |
+| GET 🔒 | `/files/:id/download` | Decrypt and download |
+| GET 🔒 | `/files/:id/encrypted-preview` | First 256 encrypted bytes, as hex |
+| POST 🔒 | `/files/:id/share` | Share with `{ "username": "bob" }` |
+| DELETE 🔒 | `/files/:id/share/:userId` | Remove someone's access |
+| DELETE 🔒 | `/files/:id` | Delete a file (owner only) |
+| GET 🔒 | `/messages/:userId` | Encrypted chat history with a user |
+| POST 🔒 | `/messages/:userId` | Send `{ kind, envelope }` (also possible over the socket) |
+| DELETE 🔒 | `/messages/:userId` | Clear the chat on my side |
+
+**Socket.io:** connect with `io(API_URL, { auth: { token } })`, send `message:send` with `{ to, kind, envelope }`, and listen for `message:new`. An envelope is `{ ciphertext, iv, epk, keys: [{ user, wrappedKey, iv }] }`, made by `encryptMessage` in `frontend/src/e2e.js`.
+
+---
+
+## Project structure
+
+```
+backend/
+  src/
+    server.js       starts MongoDB + HTTP server
+    app.js          Express app, routes, error handling
+    config.js       reads and checks environment variables
+    vault.js        AES-256-GCM envelope encryption (files)
+    keys.js         checks public keys and encrypted chat data
+    storage.js      saves encrypted files on disk
+    chat.js         chat rules: store/forward encrypted messages, history, clear, block
+    socket.js       Socket.io with JWT auth
+    models/         User, File, Message
+    routes/         auth, users, files, messages
+  test/             API, socket, crypto and config tests
+frontend/
+  src/              React pages: landing, login, signup, documents, chat
+    e2e.js          end-to-end crypto (Web Crypto API)
+    keystore.js     keeps the unlocked private key in IndexedDB
+```
+
+---
+
+## Next steps
+
+- End-to-end encrypted files (wrap each file key for every person it is shared with)
+- Sign messages so the sender can be proven, and a recovery key for forgotten passwords
+- Store encrypted files in AWS S3 instead of local disk
+- Keep the master key in a key-management service (AWS KMS) and support key rotation
+- Group chats and shared folders
+- Refresh tokens and email verification
+
+---
+
+## Contact
+
+- Email: shikhargupta484@gmail.com
+- GitHub: [ShikharGupta0813](https://github.com/ShikharGupta0813)

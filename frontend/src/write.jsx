@@ -1,31 +1,32 @@
-// WriteMessage.js
-import React from 'react';
 
-function WriteMessage({ message, setMessage, handleSendMessage, setSelectedFile, selectedUser,handleReceiveMessage }) {
+function WriteMessage({ message, setMessage, handleSendMessage, selectedFile, setSelectedFile, selectedUser }) {
+  const disabled = !selectedUser || Boolean(selectedUser.blocked) || !selectedUser.publicKey;
   return (
     <div className="write">
-      <input
-        type="text"
-        className="msg"
-        placeholder="Enter Your Message"
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} // Send on 'Enter' key
-        disabled={!selectedUser} // Disable if no user is selected
-      />
-      <label className="file-input-label">
-        🗄
+      <label className="file-input-label" title={selectedFile ? selectedFile.name : "Attach an image"}>
+        {selectedFile ? "🖼" : "🗄"}
         <input
           type="file"
           className="file-input"
-          accept="image/*"
-          onChange={(e) => setSelectedFile(e.target.files[0])}
-          disabled={!selectedUser} // Disable if no user is selected
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          onChange={(e) => setSelectedFile(e.target.files[0] || null)}
+          onClick={(e) => (e.target.value = null)}
+          disabled={disabled}
         />
       </label>
-
-      <button className="send-btn" onClick={handleSendMessage} disabled={!selectedUser}>Send</button>
-      <button className="receive-btn" onClick={handleReceiveMessage} disabled={!selectedUser}>Receive</button>
+      <input
+        type="text"
+        className="msg"
+        placeholder={selectedUser && selectedUser.blocked ? "Unblock this user to chat" : "Enter Your Message"}
+        value={message}
+        maxLength={2000}
+        onChange={(e) => setMessage(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+        disabled={disabled}
+      />
+      <button className="send-btn" onClick={handleSendMessage} disabled={disabled}>
+        Send
+      </button>
     </div>
   );
 }

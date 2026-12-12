@@ -1,57 +1,175 @@
-.main2{
-    background-color: rgb(35,54,87);
-    height: 100vh;
-    width: 100vw;
+.main2 {
+  background-color: rgb(35, 54, 87);
+  min-height: 100vh;
+  width: 100vw;
+  padding: 1.5rem 2rem;
+  color: white;
+  align-self: flex-start;
 }
-.main3{
-    display: grid;
-    grid-template-columns: 50% 50%;
-    padding-top: 6rem;
-    justify-items: center;
+
+.docs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
-.normal{
-    border: 1px solid white;
-    height: 45rem;
-    width: 50rem;
-    background-color: rgb(30,40,66);
-    color :white
+
+.heaD {
+  color: rgb(201, 210, 146);
+  font-size: 2rem;
 }
-.encrypted{
-    border: 1px solid white;
-    height: 45rem;
-    width: 50rem;
-    background-color: rgb(30,40,66);
-    color: white;
+
+.docs-nav {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 1.2rem;
+  align-items: center;
 }
-.store{
-    position:absolute;
-    color: white;
-    left: 80%;
-    right: 10%;
-    font-size: 2rem;
-    top: 2%;
+
+.docs-user {
+  color: rgb(201, 210, 146);
 }
-.share{
-    position:absolute;
-    color: white;
-    left: 90%;
-    right: 10%;
-    top: 2%;
-    font-size: 2rem;
+
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin: 1.5rem 0;
 }
-.upload{
-    position:absolute;
-    color: white;
-    left: 68%;
-    right: 10%;
-    top: 2%;
-    font-size: 2rem;
+
+.status {
+  color: #b9f6ca;
 }
-.heaD{
-    position:absolute;
-    color: rgb(201, 210, 146);
-    right:40%;
-    left: 5%;
-    top: 2%;
-    font-size: 2rem;
+
+.status.error {
+  color: #ff8a80;
+}
+
+.main3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+@media (max-width: 1000px) {
+  .main3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.normal,
+.encrypted {
+  border: 1px solid white;
+  border-radius: 8px;
+  min-height: 30rem;
+  padding: 1rem 1.5rem;
+  background-color: rgb(30, 40, 66);
+  color: white;
+  overflow: auto;
+}
+
+.normal h2,
+.encrypted h2 {
+  font-size: 1.4rem;
+  margin: 0.5rem 0 1rem;
+  color: rgb(201, 210, 146);
+}
+
+.empty,
+.explain {
+  color: #c5cae9;
+  margin-bottom: 1rem;
+}
+
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 0.75rem 0;
+}
+
+.file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 12rem;
+}
+
+.file-name {
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.file-meta {
+  font-size: 0.85rem;
+  color: #c5cae9;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.file-actions button,
+.upload button {
+  padding: 0.35em 0.8em;
+  font-size: 0.9rem;
+  background-color: rgb(24, 36, 56);
+  color: white;
+}
+
+.file-actions .danger {
+  color: #ff8a80;
+}
+
+.share-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.share-form input {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #7986cb;
+  background: rgb(24, 36, 56);
+  color: white;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  background: rgb(57, 73, 171);
+  border-radius: 999px;
+  padding: 0.1rem 0.3rem 0.1rem 0.7rem;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.chip button {
+  background: transparent;
+  color: white;
+  padding: 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.hex {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #80cbc4;
+  background: rgb(18, 26, 44);
+  padding: 1rem;
+  border-radius: 6px;
+  white-space: pre;
+  overflow-x: auto;
 }
