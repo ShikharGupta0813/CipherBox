@@ -4,7 +4,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const multer = require("multer");
 const { createVault } = require("./vault");
-const { createDiskStorage } = require("./storage");
+const { createStorage } = require("./storage");
 const { createChatService } = require("./chat");
 const { attachSocket } = require("./socket");
 const { authRoutes } = require("./routes/auth");
@@ -17,10 +17,11 @@ const { HttpError } = require("./http");
 // MongoDB or listening on a port. That makes it easy to test.
 function createServer(config) {
   const vault = createVault(config.masterKey);
-  const storage = createDiskStorage(config.storageDir);
+  const storage = createStorage(config);
   const chat = createChatService();
 
   const app = express();
+  if (config.trustProxy) app.set("trust proxy", 1); // so rate limits see the real visitor IP
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: config.clientOrigin, credentials: true }));

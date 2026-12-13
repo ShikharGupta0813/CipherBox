@@ -186,6 +186,48 @@ The tests start a temporary in-memory MongoDB, so you do not need a database or 
 
 ---
 
+## Deploy on Vercel
+
+CipherBox runs on Vercel as **two projects from this one repo**:
+
+| Vercel project | Root directory | What it is |
+|---|---|---|
+| API | `backend` | Express + Socket.io, run as a Vercel Function (entry: `backend/index.js`) |
+| Web app | `frontend` | The React app, built with Vite (`frontend/vercel.json` sends every page to `index.html`) |
+
+### What each part needs
+
+| Need | Why | Where it lives |
+|---|---|---|
+| MongoDB | Users, file records, encrypted messages | MongoDB Atlas (free tier). Install the **MongoDB Atlas** integration from the Vercel Marketplace on the API project; it sets `MONGODB_URI`. |
+| File storage | Vercel functions have no lasting disk | A **private Vercel Blob** store connected to the API project. It sets `BLOB_STORE_ID` (or `BLOB_READ_WRITE_TOKEN` on older stores), and the API then uses Blob automatically. |
+| Secrets | Login tokens and file keys | `JWT_SECRET` and `MASTER_KEY` as environment variables on the API project. **Keep a safe copy of `MASTER_KEY`: without it, stored files can never be decrypted.** |
+
+API project environment variables:
+
+```
+JWT_SECRET=<64 random hex characters>
+MASTER_KEY=<64 random hex characters>
+CLIENT_ORIGIN=https://<your-web-app>.vercel.app
+MAX_FILE_MB=4
+MONGODB_URI=<set by the MongoDB Atlas integration>
+BLOB_STORE_ID=<set by the Blob store>
+```
+
+Web app project environment variable (used at build time):
+
+```
+VITE_API_URL=https://<your-api>.vercel.app
+```
+
+### Limits on Vercel (honest notes)
+
+- **Upload size:** a Vercel Function accepts at most about 4.5 MB per request, so files are limited to 4 MB there.
+- **Live chat across servers:** Vercel can run more than one copy of the API. A live message reaches you instantly when both people are on the same copy. If not, the chat page checks for new messages every 5 seconds, so it still arrives, just a few seconds later. A Socket.io Redis adapter would make it instant everywhere.
+- **Connection length:** a WebSocket closes when the function reaches its maximum run time. The chat reconnects by itself and catches up.
+
+---
+
 ## API overview
 
 All routes start with `/CipherBox`. Routes marked 🔒 need `Authorization: Bearer <token>`.
@@ -216,13 +258,14 @@ All routes start with `/CipherBox`. Routes marked 🔒 need `Authorization: Bear
 
 ```
 backend/
+  index.js          entry point on Vercel
   src/
-    server.js       starts MongoDB + HTTP server
+    server.js       starts MongoDB + HTTP server (local)
     app.js          Express app, routes, error handling
     config.js       reads and checks environment variables
     vault.js        AES-256-GCM envelope encryption (files)
     keys.js         checks public keys and encrypted chat data
-    storage.js      saves encrypted files on disk
+    storage.js      saves encrypted files on disk, or in private Vercel Blob
     chat.js         chat rules: store/forward encrypted messages, history, clear, block
     socket.js       Socket.io with JWT auth
     models/         User, File, Message

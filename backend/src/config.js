@@ -24,11 +24,28 @@ function loadConfig(env = process.env) {
 
   return {
     port: Number(env.PORT) || 3000,
-    mongoUri: env.MONGO_URI || "mongodb://127.0.0.1:27017/CipherBox",
+    // MONGODB_URI is the name the MongoDB Atlas integration on Vercel uses.
+    mongoUri: env.MONGO_URI || env.MONGODB_URI || "mongodb://127.0.0.1:27017/CipherBox",
     jwtSecret,
     jwtExpiresIn: env.JWT_EXPIRES_IN || "2h",
     masterKey,
-    clientOrigin: env.CLIENT_ORIGIN || "http://localhost:5173",
+    // One or more frontend addresses allowed to call the API, comma separated.
+    clientOrigin: (env.CLIENT_ORIGIN || "http://localhost:5173")
+      .split(",")
+      .map((o) => o.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+    // "blob" = private Vercel Blob store (chosen automatically when a Blob store
+    // is connected: new stores give BLOB_STORE_ID and sign in with Vercel's
+    // short-lived OIDC token, older ones give BLOB_READ_WRITE_TOKEN),
+    // otherwise encrypted files are saved on local disk.
+    storage:
+      env.STORAGE === "disk"
+        ? "disk"
+        : env.STORAGE === "blob" || env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID
+          ? "blob"
+          : "disk",
+    // Behind a hosting proxy (like Vercel) the real visitor IP is in X-Forwarded-For.
+    trustProxy: env.TRUST_PROXY === "true" || Boolean(env.VERCEL),
     storageDir: path.resolve(env.STORAGE_DIR || path.join(__dirname, "..", "encrypted_files")),
     maxFileBytes: (Number(env.MAX_FILE_MB) || 10) * 1024 * 1024,
     rateLimit: env.DISABLE_RATE_LIMIT !== "true",
