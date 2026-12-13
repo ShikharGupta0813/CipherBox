@@ -1,7 +1,7 @@
 require("dotenv").config({ path: require("path").join(__dirname, "..", ".env"), quiet: true });
 const mongoose = require("mongoose");
 const { loadConfig } = require("./config");
-const { createServer } = require("./app");
+const { createServer } = require("./createServer");
 
 async function main() {
   const config = loadConfig();
