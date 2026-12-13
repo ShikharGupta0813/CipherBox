@@ -1,6 +1,9 @@
 // Entry point for Vercel. Vercel runs this file as a function and serves the
 // exported HTTP server (Express + Socket.io). Locally, use `npm start`
 // (src/start.js) instead.
+// Vercel only accepts an entry file that imports Express itself, so this
+// line is what lets it find and run this file.
+require("express");
 const mongoose = require("mongoose");
 const { loadConfig } = require("./src/config");
 const { createServer } = require("./src/createServer");
