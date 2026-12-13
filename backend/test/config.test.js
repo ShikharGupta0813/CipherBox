@@ -31,6 +31,11 @@ describe("loadConfig", () => {
     expect(config.trustProxy).toBe(true);
   });
 
+  test("a Blob store connected with OIDC (BLOB_STORE_ID only) uses Blob storage", () => {
+    expect(loadConfig({ ...good, BLOB_STORE_ID: "store_example" }).storage).toBe("blob");
+    expect(loadConfig({ ...good, BLOB_STORE_ID: "store_example", STORAGE: "disk" }).storage).toBe("disk");
+  });
+
   test("refuses to start without a JWT secret", () => {
     expect(() => loadConfig({ MASTER_KEY: good.MASTER_KEY })).toThrow(/JWT_SECRET/);
   });

@@ -200,7 +200,7 @@ CipherBox runs on Vercel as **two projects from this one repo**:
 | Need | Why | Where it lives |
 |---|---|---|
 | MongoDB | Users, file records, encrypted messages | MongoDB Atlas (free tier). Install the **MongoDB Atlas** integration from the Vercel Marketplace on the API project; it sets `MONGODB_URI`. |
-| File storage | Vercel functions have no lasting disk | A **private Vercel Blob** store connected to the API project. It sets `BLOB_READ_WRITE_TOKEN`, and the API then uses Blob automatically. |
+| File storage | Vercel functions have no lasting disk | A **private Vercel Blob** store connected to the API project. It sets `BLOB_STORE_ID` (or `BLOB_READ_WRITE_TOKEN` on older stores), and the API then uses Blob automatically. |
 | Secrets | Login tokens and file keys | `JWT_SECRET` and `MASTER_KEY` as environment variables on the API project. **Keep a safe copy of `MASTER_KEY`: without it, stored files can never be decrypted.** |
 
 API project environment variables:
@@ -211,7 +211,7 @@ MASTER_KEY=<64 random hex characters>
 CLIENT_ORIGIN=https://<your-web-app>.vercel.app
 MAX_FILE_MB=4
 MONGODB_URI=<set by the MongoDB Atlas integration>
-BLOB_READ_WRITE_TOKEN=<set by the Blob store>
+BLOB_STORE_ID=<set by the Blob store>
 ```
 
 Web app project environment variable (used at build time):

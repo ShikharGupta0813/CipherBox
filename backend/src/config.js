@@ -35,8 +35,15 @@ function loadConfig(env = process.env) {
       .map((o) => o.trim().replace(/\/$/, ""))
       .filter(Boolean),
     // "blob" = private Vercel Blob store (chosen automatically when a Blob store
-    // is connected), otherwise encrypted files are saved on local disk.
-    storage: env.STORAGE === "disk" ? "disk" : env.STORAGE === "blob" || env.BLOB_READ_WRITE_TOKEN ? "blob" : "disk",
+    // is connected: new stores give BLOB_STORE_ID and sign in with Vercel's
+    // short-lived OIDC token, older ones give BLOB_READ_WRITE_TOKEN),
+    // otherwise encrypted files are saved on local disk.
+    storage:
+      env.STORAGE === "disk"
+        ? "disk"
+        : env.STORAGE === "blob" || env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID
+          ? "blob"
+          : "disk",
     // Behind a hosting proxy (like Vercel) the real visitor IP is in X-Forwarded-For.
     trustProxy: env.TRUST_PROXY === "true" || Boolean(env.VERCEL),
     storageDir: path.resolve(env.STORAGE_DIR || path.join(__dirname, "..", "encrypted_files")),
