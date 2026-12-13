@@ -260,8 +260,8 @@ All routes start with `/CipherBox`. Routes marked 🔒 need `Authorization: Bear
 backend/
   index.js          entry point on Vercel
   src/
-    server.js       starts MongoDB + HTTP server (local)
-    app.js          Express app, routes, error handling
+    start.js        starts MongoDB + HTTP server (local)
+    createServer.js Express app, routes, error handling
     config.js       reads and checks environment variables
     vault.js        AES-256-GCM envelope encryption (files)
     keys.js         checks public keys and encrypted chat data

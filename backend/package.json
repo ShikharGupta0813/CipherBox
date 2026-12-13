@@ -2,14 +2,14 @@
   "name": "cipherbox-backend",
   "version": "1.0.0",
   "description": "CipherBox API: encrypted file storage, sharing and real-time encrypted chat",
-  "main": "src/server.js",
+  "main": "index.js",
   "private": true,
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
+    "start": "node src/start.js",
+    "dev": "nodemon src/start.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "license": "ISC",

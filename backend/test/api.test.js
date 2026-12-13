@@ -9,7 +9,7 @@ const request = require("supertest");
 const { io: ioClient } = require("socket.io-client");
 const { pathToFileURL } = require("url");
 const { loadConfig } = require("../src/config");
-const { createServer } = require("../src/app");
+const { createServer } = require("../src/createServer");
 const Message = require("../src/models/Message");
 
 // Uses MONGO_URI_TEST if you set it (a throwaway database!), otherwise starts
